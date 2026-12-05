@@ -1,0 +1,26 @@
+# Secretos: nunca se suben claves de API
+.env
+.env.*
+!.env.example
+*.key
+
+# Dependencias y entornos
+node_modules/
+vendor/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# n8n local
+.n8n/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Registros y temporales
+*.log
+tmp/
