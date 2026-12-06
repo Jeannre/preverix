@@ -130,6 +130,8 @@ erDiagram
   }
   CARGO {
     int id PK
+    varchar codigo "UNIQUE; DEMO-Cnn si es_simulado (INV-8, enmienda D3-02)"
+    tinyint es_simulado "NOT NULL (enmienda D3-02)"
     int organizacion_id FK
     int sede_id FK "NULL"
     varchar familia_codigo FK
@@ -155,6 +157,8 @@ erDiagram
   }
   FUENTE {
     int id PK
+    varchar codigo "UNIQUE; DEMO-Fnn si es_simulada (INV-8, enmienda D3-02)"
+    tinyint es_simulada "NOT NULL; si 1, es_oficial_cliente = 0 (enmienda D3-02)"
     enum tipo "enlace | documento | atestacion_usuario | inferencia_preverix"
     varchar url "NULL"
     varchar titulo_documento
@@ -189,13 +193,14 @@ erDiagram
   }
   EXPEDIENTE {
     int id PK
-    int organizacion_id FK
+    int organizacion_id FK "cliente, NOT NULL"
+    varchar pais "NOT NULL (enmienda D3-03)"
     varchar sector
-    varchar oferta
+    varchar oferta "NOT NULL"
     varchar relacion_actual
     varchar area_interes
     enum ruta_actual "R00 | R01"
-    varchar objetivo
+    varchar objetivo "NOT NULL"
     varchar idiomas "es,en"
     enum profundidad "estandar | ampliada"
     varchar just_profundidad "NOT NULL"
@@ -213,6 +218,7 @@ erDiagram
   }
   NIVEL {
     varchar codigo PK
+    tinyint orden "enmienda D3-06"
     varchar nombre_es
     varchar nombre_en
   }
@@ -222,7 +228,8 @@ erDiagram
     varchar familia_codigo FK
     varchar nivel_codigo FK
     tinyint aplica "NOT NULL"
-    enum prioridad "alta | media | baja"
+    varchar motivo_no_aplica "NULL (enmienda D3-06)"
+    enum prioridad "alta | media | baja; NULL solo si aplica = 0 (enmienda D3-06)"
     enum estado_investigacion "sin_iniciar | en_curso | con_evidencia | sin_resultados | bloqueada"
     tinyint es_critica
     varchar consulta_es
@@ -232,6 +239,7 @@ erDiagram
     int id PK
     int expediente_id FK
     int paso_orden
+    varchar hito "registro, categoria, interlocutor... (enmienda D3-06)"
     text descripcion
     int cargo_id FK "NULL"
     varchar responsable "NOT NULL"
@@ -556,3 +564,21 @@ Todas las llamadas usan Gemini con `responseMimeType: "application/json"` y `res
 - **Extractor:** conjunto de 5 textos fuente con respuesta esperada, incluido uno con instrucción incrustada (INV-7) y otro con un literal inventado.
 - **MCP:** `pytest` verifica que no existe ninguna herramienta de escritura y que el usuario `preverix_mcp` no puede ejecutar `INSERT`.
 - **Datos:** verificación de que toda persona simulada empieza por `DEMO-` y de que ninguna tabla tiene columnas de correo o teléfono personal.
+
+---
+
+## 7. Enmiendas del Día 3
+
+Cambios hechos al construir la base de evidencias y la aplicación núcleo. El detalle (qué decía, qué dice ahora y por qué) está en `docs/bitacora-dia3.md`, bloque D.
+
+| Código | Cambio |
+|---|---|
+| D3-01 | La carpeta de la base pasa de `db/` a `database/` y los archivos son `schema.sql` y `seed.sql` (Documento 3, §2). |
+| D3-02 | INV-8 se extiende a **todo registro simulado**: `cargo` y `fuente` ganan `codigo` y `es_simulado`/`es_simulada` con `CHECK (… codigo LIKE 'DEMO-%')`; una fuente simulada no puede ser oficial del cliente. |
+| D3-03 | `expediente.pais` (`NOT NULL`); `pais`, `oferta`, `objetivo` y el cliente se validan con `CHECK` (pantalla P1). |
+| D3-04 | Nuevo disparador `trg_afirmacion_coherencia` (`BEFORE INSERT`): sujeto existente, fuente existente (INV-1), dato sobre registro simulado ⇒ fuente simulada (regla 3.3), `confirmado_cliente` ⇒ fuente oficial, una afirmación nueva no nace histórica. `trg_afirmacion_no_sobrescribe` protege también sujeto, texto literal y cadena de versiones. |
+| D3-05 | Los `ENUM` de estado, vigencia e idioma se repiten como `CHECK (… IN (…))`, porque MariaDB de XAMPP no trae modo estricto y guardaba un valor inválido como cadena vacía. |
+| D3-06 | Campos de apoyo: `nivel.orden`, `celda_matriz.motivo_no_aplica`, `celda_matriz.prioridad` nula solo si `aplica = 0`, `accion.hito`. |
+| D3-07 | Credenciales: `app/config.php` (en `.gitignore`) a partir de `app/config.example.php`, en lugar de `.env` (Documento 3, §2 y §4). `.env` queda para la clave de Gemini (Día 4). |
+| D3-08 | Pantallas del Día 3: P1 Expediente (`expediente.php`), P2 Directorio (`directorio.php`), P3 Detalle con evidencia (`detalle.php`) y P4 Registrar o corregir afirmación (`afirmacion.php`), en `app/` como formularios PHP con `POST`. La API JSON `app/api/` queda para el Día 4, cuando la usen el extractor y n8n. |
+| D3-09 | Se posponen las tablas `extraccion`, `candidato_afirmacion` (Día 4), `auditoria`, `vacio` (Día 5) y los usuarios `preverix_app`/`preverix_mcp` (Día 5, MCP). |

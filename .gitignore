@@ -24,3 +24,6 @@ Thumbs.db
 # Registros y temporales
 *.log
 tmp/
+
+# Configuración local con credenciales de la base (Día 3)
+app/config.php
