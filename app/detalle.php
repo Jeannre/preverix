@@ -10,8 +10,8 @@ $exp = expediente_actual();
 
 if ($tipo === 'cargo') {
     $ent = q1('SELECT c.*, fa.nombre_es AS familia, fa.nombre_en AS familia_en, n.nombre_es AS nivel, s.nombre AS sede
-                 FROM cargo c JOIN familia_funcional fa ON fa.codigo = c.familia_codigo
-                 JOIN nivel n ON n.codigo = c.nivel_codigo LEFT JOIN sede s ON s.id = c.sede_id WHERE c.id = ?', [$id]);
+                 FROM cargo c LEFT JOIN familia_funcional fa ON fa.codigo = c.familia_codigo
+                 LEFT JOIN nivel n ON n.codigo = c.nivel_codigo LEFT JOIN sede s ON s.id = c.sede_id WHERE c.id = ?', [$id]);
 } elseif ($tipo === 'persona') {
     $ent = q1('SELECT * FROM persona WHERE id = ?', [$id]);
 } else {
@@ -85,7 +85,7 @@ function bloque_fuente(array $a): string
     <tr><th>Título original</th><td class="titulo-original"><?= h($ent['titulo_original']) ?></td></tr>
     <tr><th>Idioma del título</th><td><?= $ent['idioma_titulo'] === 'en' ? 'Inglés (en)' : 'Español (es)' ?></td></tr>
     <tr><th>Traducción</th><td><?= $ent['titulo_traduccion'] !== null ? h($ent['titulo_traduccion']) : '<em class="tenue">sin traducción (no hace falta o no registrada)</em>' ?></td></tr>
-    <tr><th>Familia · nivel</th><td><?= h($ent['familia']) ?> · <?= h($ent['nivel']) ?></td></tr>
+    <tr><th>Familia · nivel</th><td><?= $ent['familia'] ? h($ent['familia']) : '<em>familia pendiente</em>' ?> · <?= $ent['nivel'] ? h($ent['nivel']) : '<em>nivel pendiente</em>' ?></td></tr>
     <tr><th>Sede</th><td><?= $ent['sede'] ? h($ent['sede']) : '<em>sede pendiente</em>' ?></td></tr>
     <tr><th>Titular (vía vínculo)</th><td>
       <?php $tit = q('SELECT p.id, p.codigo, p.nombre_mostrado, p.es_simulada, v.fecha_inicio FROM vinculo v JOIN persona p ON p.id = v.persona_id WHERE v.cargo_id = ?', [$id]);
@@ -128,7 +128,9 @@ function bloque_fuente(array $a): string
     <h3 class="atributo-titulo"><?= h($atributo) ?></h3>
     <?php foreach ($lista as $cadena): $act = $cadena[0]; ?>
       <div class="<?= $act['estado_evidencia'] === 'sugerido_preverix' ? 'af af-sugerido' : 'af af-hecho' ?> af-detalle">
-        <p><span class="valor"><?= h($act['valor']) ?></span></p>
+        <p><?php if ($act['sujeto_texto'] && $tipo === 'organizacion'): ?><span class="tenue"><?= h($act['sujeto_texto']) ?> · </span><?php endif; ?><span class="valor"><?= h($act['valor']) ?></span>
+           <?php if ($act['idioma'] === 'en'): ?><span class="idioma">en</span><?php if ($act['traduccion_es']): ?> <span class="traduccion">Traducción: <?= h($act['traduccion_es']) ?></span><?php endif; endif; ?>
+           <?php if ($act['origen'] === 'extractor'): ?> <a class="tenue" href="extraer.php?extraccion=<?= (int)$act['extraccion_id'] ?>">extractor · extracción #<?= (int)$act['extraccion_id'] ?></a><?php endif; ?></p>
         <p><?= etiqueta_estado($act['estado_evidencia']) ?> <?= etiqueta_vigencia($act['estado_vigencia']) ?>
            <span class="version">versión <?= (int)$act['version'] ?> · vigente</span></p>
         <?php if ($act['texto_literal']): ?><blockquote>«<?= h($act['texto_literal']) ?>»</blockquote><?php endif; ?>

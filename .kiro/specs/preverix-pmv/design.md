@@ -582,3 +582,18 @@ Cambios hechos al construir la base de evidencias y la aplicación núcleo. El d
 | D3-07 | Credenciales: `app/config.php` (en `.gitignore`) a partir de `app/config.example.php`, en lugar de `.env` (Documento 3, §2 y §4). `.env` queda para la clave de Gemini (Día 4). |
 | D3-08 | Pantallas del Día 3: P1 Expediente (`expediente.php`), P2 Directorio (`directorio.php`), P3 Detalle con evidencia (`detalle.php`) y P4 Registrar o corregir afirmación (`afirmacion.php`), en `app/` como formularios PHP con `POST`. La API JSON `app/api/` queda para el Día 4, cuando la usen el extractor y n8n. |
 | D3-09 | Se posponen las tablas `extraccion`, `candidato_afirmacion` (Día 4), `auditoria`, `vacio` (Día 5) y los usuarios `preverix_app`/`preverix_mcp` (Día 5, MCP). |
+
+---
+
+## 8. Enmiendas del Día 4
+
+Cambios hechos al construir el motor de IA (Documento 4). El detalle (qué decía, qué dice ahora y por qué) está en `docs/bitacora-dia4.md`, bloque C. Para una base ya creada: `database/migracion_dia4.sql`.
+
+| Código | Cambio |
+|---|---|
+| D4-01 | `fuente.categoria_fuente` `ENUM('oficial_cliente','declaracion_profesional','tercero','usuario','preverix') NOT NULL`; `CHECK (es_oficial_cliente = IF(categoria_fuente = 'oficial_cliente', 1, 0))` reemplaza a `chk_fuente_oficial`. Una fuente simulada puede ser «oficial del cliente» (lo exige el Texto A del Documento 4) y sigue rotulada «Simulado». |
+| D4-02 | `cargo.familia_codigo` y `cargo.nivel_codigo` admiten `NULL` («pendiente»): el extractor los clasifica en código y no adivina. |
+| D4-03 | Tablas `extraccion` y `candidato_afirmacion` (decisión, regla, motivo y propuesta original) y vista `registro_descartes` (VR-8). |
+| D4-04 | `afirmacion` gana `sujeto_texto`, `idioma`, `traduccion_es`, `extraccion_id` y `clave_idempotencia` (`UNIQUE`, VR-7); `trg_afirmacion_no_sobrescribe` protege los campos nuevos. |
+| D4-05 | Usuario `preverix_mcp` con solo `SELECT` (`database/usuario_mcp.sql`). El servidor MCP del Día 4 expone `buscar_cargos` y `ver_afirmaciones` (Documento 4, §5), en lugar de las cinco herramientas de §3.4, que se completan el Día 5. |
+| D4-06 | El contrato del extractor (§3.1) se reemplaza por el **esquema obligatorio del Documento 4, §3.1**: el modelo ya no envía `estado_sugerido` ni `alerta_instruccion`; envía `instrucciones_detectadas` y el estado lo fija el verificador (VR-4). Los candidatos ya no esperan aceptación manual: las ocho reglas VR deciden y la pantalla P08 muestra aceptadas y descartadas con su motivo. |

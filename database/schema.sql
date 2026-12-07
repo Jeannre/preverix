@@ -1,6 +1,6 @@
 -- =====================================================================
 -- PREVERIX · Base de evidencias · schema.sql
--- Reto PREVERIX · Día 3 · Jean Ramos Encalada
+-- Reto PREVERIX · Día 3 (con las enmiendas D4-01 a D4-04 del Día 4) · Jean Ramos Encalada
 -- MariaDB 10.4 (XAMPP) y MySQL 8.x. Codificación utf8mb4.
 --
 -- Cada invariante se hace cumplir AQUÍ, en la base; la aplicación lo valida
@@ -69,6 +69,8 @@ CREATE TABLE fuente (
   codigo              VARCHAR(20)  NULL,
   es_simulada         TINYINT(1)   NOT NULL DEFAULT 0,
   tipo                ENUM('enlace','documento','atestacion_usuario','inferencia_preverix') NOT NULL,
+  -- D4-01: tipo de fuente que usa el verificador para fijar el estado (VR-4)
+  categoria_fuente    ENUM('oficial_cliente','declaracion_profesional','tercero','usuario','preverix') NOT NULL,
   url                 VARCHAR(500) NULL,
   titulo_documento    VARCHAR(250) NOT NULL,
   autor               VARCHAR(200) NULL,
@@ -82,7 +84,8 @@ CREATE TABLE fuente (
   CONSTRAINT chk_fuente_fechas  CHECK (fecha_dato IS NULL OR fecha_dato <= fecha_consulta),       -- INV-4
   CONSTRAINT chk_fuente_demo    CHECK (es_simulada = 0 OR (codigo IS NOT NULL AND codigo LIKE 'DEMO-%')), -- INV-8
   CONSTRAINT chk_fuente_real    CHECK (es_simulada = 1 OR codigo IS NULL OR codigo NOT LIKE 'DEMO-%'), -- INV-8
-  CONSTRAINT chk_fuente_oficial CHECK (es_simulada = 0 OR es_oficial_cliente = 0),                -- regla 3.3
+  CONSTRAINT chk_fuente_categoria   CHECK (categoria_fuente IN ('oficial_cliente','declaracion_profesional','tercero','usuario','preverix')),
+  CONSTRAINT chk_fuente_oficial_cat CHECK (es_oficial_cliente = IF(categoria_fuente = 'oficial_cliente', 1, 0)), -- D4-01 (reemplaza chk_fuente_oficial)
   CONSTRAINT chk_fuente_enlace  CHECK (tipo <> 'enlace' OR url IS NOT NULL)
 ) ENGINE=InnoDB;
 
@@ -98,8 +101,8 @@ CREATE TABLE cargo (
   es_simulado        TINYINT(1)   NOT NULL DEFAULT 0,
   organizacion_id    INT UNSIGNED NOT NULL,
   sede_id            INT UNSIGNED NULL,                      -- NULL = «sede pendiente» (D0, pregunta 8)
-  familia_codigo     VARCHAR(30)  NOT NULL,
-  nivel_codigo       VARCHAR(30)  NOT NULL,
+  familia_codigo     VARCHAR(30)  NULL,                      -- D4-02: NULL = «familia pendiente»
+  nivel_codigo       VARCHAR(30)  NULL,                      -- D4-02: NULL = «nivel pendiente»
   titulo_original    VARCHAR(250) NOT NULL,                  -- INV-2: tal como en la fuente
   idioma_titulo      ENUM('es','en') NOT NULL,               -- INV-2
   titulo_traduccion  VARCHAR(250) NULL,                      -- INV-2: admite nulo
@@ -179,6 +182,29 @@ CREATE TABLE expediente (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
+-- D4-03 · Extracción con IA: una fila por ejecución del extractor
+-- ---------------------------------------------------------------------
+CREATE TABLE extraccion (
+  id                        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  expediente_id             INT UNSIGNED NOT NULL,
+  fuente_id                 INT UNSIGNED NOT NULL,                -- INV-1: sin fuente no se extrae
+  prompt_version            VARCHAR(40)  NOT NULL,
+  proveedor                 ENUM('gemini','groq') NOT NULL,
+  modelo                    VARCHAR(80)  NOT NULL,
+  intentos                  TINYINT UNSIGNED NOT NULL,
+  resultado                 ENUM('procesada','esquema_invalido','error_api') NOT NULL,
+  propuestas                SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  aceptadas                 SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  descartadas               SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  instrucciones_detectadas  TEXT NULL,                            -- JSON: [{fragmento, detectada_por}]
+  respuesta_modelo          MEDIUMTEXT NULL,                      -- JSON crudo, para auditoría
+  error                     VARCHAR(500) NULL,
+  creado_en                 DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ext_exp    FOREIGN KEY (expediente_id) REFERENCES expediente(id),
+  CONSTRAINT fk_ext_fuente FOREIGN KEY (fuente_id)     REFERENCES fuente(id)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
 -- 7. Afirmación
 --   INV-1: fuente_id NOT NULL + clave foránea.
 --   INV-5: estado_evidencia ENUM(7) y estado_vigencia ENUM(3), NOT NULL.
@@ -189,9 +215,12 @@ CREATE TABLE afirmacion (
   expediente_id     INT UNSIGNED NOT NULL,
   sujeto_tipo       ENUM('organizacion','sede','cargo','persona','vinculo') NOT NULL,
   sujeto_id         INT UNSIGNED NOT NULL,
+  sujeto_texto      VARCHAR(250) NULL,                                            -- D4-04: sujeto tal como lo nombra la fuente
   atributo          VARCHAR(80)  NOT NULL,
   valor             TEXT         NOT NULL,
   texto_literal     TEXT         NULL,
+  idioma            ENUM('es','en') NULL,                                         -- D4-04 / INV-2: idioma del valor original
+  traduccion_es     VARCHAR(500) NULL,                                            -- D4-04 / INV-2: traducción en campo aparte
   fuente_id         INT UNSIGNED NOT NULL,                                        -- INV-1
   estado_evidencia  ENUM('confirmado_cliente','declarado_profesional','corroborado_independiente',
                          'reportado_tercero','sugerido_preverix','pendiente_conflicto',
@@ -201,6 +230,8 @@ CREATE TABLE afirmacion (
   es_historico      TINYINT(1)   NOT NULL DEFAULT 0,                              -- INV-6
   reemplaza_a_id    INT UNSIGNED NULL,                                            -- INV-6
   origen            ENUM('manual','extractor','agente','usuario') NOT NULL DEFAULT 'manual',
+  extraccion_id     INT UNSIGNED NULL,                                            -- D4-04
+  clave_idempotencia CHAR(40)    NULL,                                            -- D4-04 / VR-7
   creado_en         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- INV-5: el CHECK repite el ENUM para que un valor inválido falle aun si el servidor no está en modo estricto
   CONSTRAINT chk_af_estado    CHECK (estado_evidencia IN ('confirmado_cliente','declarado_profesional','corroborado_independiente',
@@ -210,7 +241,10 @@ CREATE TABLE afirmacion (
   CONSTRAINT chk_af_cadena    CHECK ((version = 1 AND reemplaza_a_id IS NULL) OR (version > 1 AND reemplaza_a_id IS NOT NULL)),
   CONSTRAINT chk_af_historico CHECK (es_historico = 0 OR estado_vigencia = 'historico'),
   CONSTRAINT chk_af_valor     CHECK (CHAR_LENGTH(TRIM(valor)) > 0 AND CHAR_LENGTH(TRIM(atributo)) > 0),
+  CONSTRAINT chk_af_idioma    CHECK (idioma IS NULL OR idioma IN ('es','en')),
   UNIQUE KEY uq_af_reemplazo (reemplaza_a_id),           -- una versión solo se reemplaza una vez
+  UNIQUE KEY uq_af_idempotencia (clave_idempotencia),    -- VR-7: la misma afirmación de la misma fuente no entra dos veces
+  CONSTRAINT fk_af_extraccion FOREIGN KEY (extraccion_id) REFERENCES extraccion(id),
   KEY ix_af_sujeto (sujeto_tipo, sujeto_id),
   CONSTRAINT fk_af_fuente     FOREIGN KEY (fuente_id)      REFERENCES fuente(id),       -- INV-1
   CONSTRAINT fk_af_expediente FOREIGN KEY (expediente_id)  REFERENCES expediente(id),
@@ -224,6 +258,23 @@ CREATE TABLE afirmacion_fuente_adicional (
   PRIMARY KEY (afirmacion_id, fuente_id),
   CONSTRAINT fk_afa_af     FOREIGN KEY (afirmacion_id) REFERENCES afirmacion(id),
   CONSTRAINT fk_afa_fuente FOREIGN KEY (fuente_id)     REFERENCES fuente(id)
+) ENGINE=InnoDB;
+
+-- D4-03 · Cada candidato propuesto por el modelo, con su decisión y su motivo (VR-8)
+CREATE TABLE candidato_afirmacion (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  extraccion_id  INT UNSIGNED NOT NULL,
+  orden          SMALLINT UNSIGNED NOT NULL,
+  decision       ENUM('aceptada','descartada') NOT NULL,
+  regla          VARCHAR(10)  NULL,              -- regla que descartó (VR-1 … VR-7, BD) o que fijó el estado (VR-3/VR-4)
+  motivo         VARCHAR(500) NOT NULL,
+  candidato_json TEXT NOT NULL,                  -- la afirmación tal como la propuso el modelo
+  afirmacion_id  INT UNSIGNED NULL,
+  registrado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_cand_decision CHECK ((decision = 'aceptada' AND afirmacion_id IS NOT NULL)
+                                   OR (decision = 'descartada' AND afirmacion_id IS NULL AND regla IS NOT NULL)),
+  CONSTRAINT fk_cand_ext FOREIGN KEY (extraccion_id) REFERENCES extraccion(id),
+  CONSTRAINT fk_cand_af  FOREIGN KEY (afirmacion_id) REFERENCES afirmacion(id)
 ) ENGINE=InnoDB;
 
 ALTER TABLE expediente
@@ -354,9 +405,13 @@ BEGIN
   IF NOT (OLD.expediente_id <=> NEW.expediente_id)
      OR NOT (OLD.sujeto_tipo <=> NEW.sujeto_tipo)
      OR NOT (OLD.sujeto_id <=> NEW.sujeto_id)
+     OR NOT (OLD.sujeto_texto <=> NEW.sujeto_texto)
      OR NOT (OLD.atributo <=> NEW.atributo)
      OR NOT (OLD.valor <=> NEW.valor)
      OR NOT (OLD.texto_literal <=> NEW.texto_literal)
+     OR NOT (OLD.idioma <=> NEW.idioma)
+     OR NOT (OLD.traduccion_es <=> NEW.traduccion_es)
+     OR NOT (OLD.clave_idempotencia <=> NEW.clave_idempotencia)
      OR NOT (OLD.fuente_id <=> NEW.fuente_id)
      OR NOT (OLD.estado_evidencia <=> NEW.estado_evidencia)
      OR NOT (OLD.version <=> NEW.version)
@@ -380,7 +435,16 @@ DELIMITER ;
 -- Vista de apoyo: solo la versión vigente de cada afirmación
 -- =====================================================================
 CREATE VIEW v_afirmacion_actual AS
-  SELECT a.*, f.titulo_documento, f.url, f.es_oficial_cliente, f.es_simulada AS fuente_simulada,
+  SELECT a.*, f.titulo_documento, f.url, f.es_oficial_cliente, f.categoria_fuente, f.es_simulada AS fuente_simulada,
          f.codigo AS fuente_codigo, f.fecha_consulta, f.fecha_dato
     FROM afirmacion a JOIN fuente f ON f.id = a.fuente_id
    WHERE a.es_historico = 0;
+
+-- VR-8 · Registro de descartes: cada afirmación rechazada con la regla que la rechazó
+CREATE VIEW registro_descartes AS
+  SELECT c.id, c.extraccion_id, e.fuente_id, f.codigo AS fuente_codigo, c.orden, c.regla, c.motivo,
+         c.candidato_json, c.registrado_en
+    FROM candidato_afirmacion c
+    JOIN extraccion e ON e.id = c.extraccion_id
+    JOIN fuente f     ON f.id = e.fuente_id
+   WHERE c.decision = 'descartada';

@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "preverix": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--script", "${workspaceFolder}/mcp/servidor.py"],
+      "envFile": "${workspaceFolder}/mcp/.env"
+    }
+  }
+}

@@ -18,7 +18,9 @@ venv/
 # Sistema y editores
 .DS_Store
 Thumbs.db
-.vscode/
+# VS Code: solo se versiona la configuración del servidor MCP (sin contraseñas)
+.vscode/*
+!.vscode/mcp.json
 .idea/
 
 # Registros y temporales

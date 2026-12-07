@@ -42,14 +42,14 @@ foreach (q('SELECT v.cargo_id, p.codigo, p.nombre_mostrado FROM vinculo v JOIN p
     $titulares[(int)$t['cargo_id']][] = $t['nombre_mostrado'];
 }
 foreach (q('SELECT c.*, fa.nombre_es AS familia, n.nombre_es AS nivel FROM cargo c
-              JOIN familia_funcional fa ON fa.codigo = c.familia_codigo JOIN nivel n ON n.codigo = c.nivel_codigo
+              LEFT JOIN familia_funcional fa ON fa.codigo = c.familia_codigo LEFT JOIN nivel n ON n.codigo = c.nivel_codigo
              WHERE c.organizacion_id = ?', [$orgId]) as $c) {
     $sinTitular = empty($titulares[(int)$c['id']]);
     $registros['cargo:' . $c['id']] = [
         'tipo' => 'cargo', 'id' => (int)$c['id'], 'nombre' => $c['titulo_original'],
         'sub' => $c['titulo_traduccion'] ? 'Traducción: ' . $c['titulo_traduccion'] : ($c['codigo'] ?: 'Cargo citado en fuente oficial'),
         'simulado' => (bool)$c['es_simulado'], 'idioma' => $c['idioma_titulo'],
-        'relacion' => 'Cargo', 'relacion_sub' => ($cortos[$c['familia_codigo']] ?? $c['familia']) . ' · ' . ($cortos[$c['nivel_codigo']] ?? $c['nivel']),
+        'relacion' => 'Cargo', 'relacion_sub' => ($cortos[$c['familia_codigo'] ?? ''] ?? $c['familia'] ?? 'familia pendiente') . ' · ' . ($cortos[$c['nivel_codigo'] ?? ''] ?? $c['nivel'] ?? 'nivel pendiente'),
         'familias' => [$c['familia_codigo']], 'niveles' => [$c['nivel_codigo']],
         'titular' => $sinTitular ? null : implode(', ', $titulares[(int)$c['id']]),
         'sin_titular' => $sinTitular, 'sin_cargo' => false,
@@ -134,7 +134,8 @@ function atributo_legible(string $a): string
              'oficina_corporativa' => 'Oficina corporativa', 'sitio_oficial' => 'Sitio oficial', 'accionistas' => 'Accionistas',
              'inicio_produccion_comercial' => 'Inicio de producción', 'existe_cargo' => 'Existe el cargo', 'funcion' => 'Función',
              'experiencia' => 'Experiencia', 'idiomas' => 'Idiomas', 'especialidad' => 'Especialidad', 'situacion' => 'Situación',
-             'posible_area' => 'Posible área'];
+             'posible_area' => 'Posible área', 'titulo' => 'Título', 'familia' => 'Familia', 'nivel' => 'Nivel', 'sede' => 'Sede',
+             'vinculo' => 'Vínculo con el cargo', 'canal' => 'Canal'];
     return $mapa[$a] ?? ucfirst(str_replace('_', ' ', $a));
 }
 
@@ -189,8 +190,9 @@ encabezado('Directorio', 'directorio');
         </td>
         <?php if ($a): ?>
           <td class="col-valor">
-            <span class="atributo"><?= h(atributo_legible($a['atributo'])) ?></span>
+            <span class="atributo"><?= h(atributo_legible($a['atributo'])) ?><?= $a['sujeto_tipo'] === 'organizacion' && $a['sujeto_texto'] ? ' · ' . h($a['sujeto_texto']) : '' ?></span>
             <?= h($a['valor']) ?>
+            <?php if ($a['idioma'] === 'en'): ?><span class="idioma">en</span><?php if ($a['traduccion_es']): ?><small class="traduccion">Traducción: <?= h($a['traduccion_es']) ?></small><?php endif; endif; ?>
             <small class="fuente-fila">Fuente: <?= h(($a['fuente_codigo'] ? $a['fuente_codigo'] . ' · ' : '') . $a['titulo_documento']) ?><?= $a['es_oficial_cliente'] ? ' <span class="oficial">Oficial</span>' : '' ?></small>
           </td>
           <td><?= etiqueta_estado($a['estado_evidencia']) ?></td>

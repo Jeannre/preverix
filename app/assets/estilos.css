@@ -353,3 +353,34 @@ footer { background: var(--blanco); border-top: 1px solid var(--borde); }
 .pie-form { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .pie-form .tenue { font-size: .8rem; }
 @media (max-width: 700px) { .fila-par { grid-template-columns: 1fr; } .ficha-afirmacion label.medio { max-width: none; } }
+
+/* ---------- Extraer afirmaciones (Día 4) ---------- */
+.pasos-extraccion { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .pasos-extraccion { grid-template-columns: 1fr; } }
+.ficha-expediente textarea {
+  font: inherit; font-weight: 400; padding: 11px 13px; border: 1px solid #c8d2de; border-radius: 9px; background: #fbfcfe; color: var(--texto); resize: vertical;
+}
+.ficha-expediente textarea:focus { outline: none; border-color: var(--ambar); box-shadow: 0 0 0 3px rgba(240, 180, 60, .25); background: #fff; }
+.ficha-expediente small.tenue { font-weight: 400; font-size: .78rem; }
+h2.paso { margin: 0; display: flex; align-items: center; gap: 10px; }
+h2.paso span { width: 28px; height: 28px; border-radius: 50%; background: var(--azul-700); color: #fff; display: grid; place-items: center; font-size: .9rem; }
+.cargar-prueba { margin: -6px 0 0; font-size: .85rem; }
+.cargar-prueba a { margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--azul-50); border: 1px solid #c9d8ec; text-decoration: none; font-weight: 600; }
+.reglas-mini { margin: 0; padding: 12px 14px 12px 32px; background: var(--fondo); border-radius: 9px; columns: 2; font-size: .82rem; color: var(--texto-2); }
+.reglas-mini strong { color: var(--azul-900); }
+.contadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0 8px; }
+.contadores div { background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }
+.contadores strong { display: block; font-size: 1.7rem; line-height: 1.1; color: var(--azul-900); }
+.contadores span { font-size: .8rem; color: var(--texto-2); }
+.contadores .cont-ok { background: #ebf8f0; border-color: #b7e3c6; } .contadores .cont-ok strong { color: #146c34; }
+.contadores .cont-no { background: #fdeeee; border-color: #f2c0c0; } .contadores .cont-no strong { color: #8a1c1c; }
+.meta-ext { font-size: .8rem; }
+.instrucciones { border-color: #f0cf86; background: #fffaf0; }
+.instrucciones h2 { color: #8a5a00; }
+.instrucciones blockquote { margin: 10px 0 0; padding: 10px 14px; background: #fff; border-left: 4px solid #e0a526; border-radius: 6px; font-family: Consolas, "Cascadia Mono", monospace; font-size: .85rem; }
+.instrucciones blockquote small { display: block; margin-top: 6px; font-family: inherit; color: var(--texto-2); }
+.regla { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #e3f5e9; color: #146c34; border: 1px solid #a6dbb7; font-weight: 700; font-size: .75rem; white-space: nowrap; }
+.regla-no { background: #fdeeee; color: #8a1c1c; border-color: #f2c0c0; }
+.resultado-extraccion h2 { margin-top: 0; }
+.tabla td small { display: block; color: var(--texto-2); }
+.propuesta small { font-style: italic; }

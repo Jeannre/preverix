@@ -29,8 +29,8 @@ INSERT INTO cargo (organizacion_id, familia_codigo, nivel_codigo, titulo_origina
 INSERT INTO persona (codigo, nombre_mostrado, es_simulada, cargo) VALUES ('DEMO-099', 'Prueba Demo', 1, 'Gerente');
 
 -- INV-4: fuente sin fecha de consulta -> NOT NULL; fecha del dato posterior a la consulta -> CHECK
-INSERT INTO fuente (tipo, url, titulo_documento, origen_editorial, fecha_consulta) VALUES ('enlace', 'https://x', 'Prueba', 'x', NULL);
-INSERT INTO fuente (tipo, url, titulo_documento, origen_editorial, fecha_consulta, fecha_dato) VALUES ('enlace', 'https://x', 'Prueba', 'x', '2026-01-01', '2026-06-01');
+INSERT INTO fuente (tipo, categoria_fuente, url, titulo_documento, origen_editorial, fecha_consulta) VALUES ('enlace', 'tercero', 'https://x', 'Prueba', 'x', NULL);
+INSERT INTO fuente (tipo, categoria_fuente, url, titulo_documento, origen_editorial, fecha_consulta, fecha_dato) VALUES ('enlace', 'tercero', 'https://x', 'Prueba', 'x', '2026-01-01', '2026-06-01');
 
 -- INV-5: estado fuera de los siete / vigencia fuera de las tres -> ENUM en modo estricto
 INSERT INTO afirmacion (expediente_id, sujeto_tipo, sujeto_id, atributo, valor, fuente_id, estado_evidencia, estado_vigencia)
@@ -50,9 +50,9 @@ INSERT INTO persona (codigo, nombre_mostrado, es_simulada) VALUES ('P-001', 'Pru
 INSERT INTO persona (codigo, nombre_mostrado, es_simulada, correo) VALUES ('DEMO-098', 'Prueba Demo', 1, 'x@y.com');
 -- INV-8: cargo y fuente simulados sin DEMO-
 INSERT INTO cargo (codigo, es_simulado, organizacion_id, familia_codigo, nivel_codigo, titulo_original, idioma_titulo) VALUES ('C-11', 1, 1, 'contratos', 'jefatura', 'Prueba', 'es');
-INSERT INTO fuente (codigo, es_simulada, tipo, titulo_documento, origen_editorial, fecha_consulta) VALUES (NULL, 1, 'documento', 'Prueba', 'x', '2026-12-06');
--- Regla 3.3: fuente simulada marcada como oficial
-INSERT INTO fuente (codigo, es_simulada, tipo, titulo_documento, origen_editorial, es_oficial_cliente, fecha_consulta) VALUES ('DEMO-F99', 1, 'documento', 'Prueba', 'x', 1, '2026-12-06');
+INSERT INTO fuente (codigo, es_simulada, tipo, categoria_fuente, titulo_documento, origen_editorial, fecha_consulta) VALUES (NULL, 1, 'documento', 'tercero', 'Prueba', 'x', '2026-12-06');
+-- D4-01: fuente marcada como oficial con un tipo de fuente que no es «oficial del cliente» -> CHECK chk_fuente_oficial_cat
+INSERT INTO fuente (codigo, es_simulada, tipo, categoria_fuente, titulo_documento, origen_editorial, es_oficial_cliente, fecha_consulta) VALUES ('DEMO-F99', 1, 'documento', 'tercero', 'Prueba', 'x', 1, '2026-12-06');
 -- Regla 3.3: dato inventado sobre persona simulada atribuido a fuente real -> disparador
 INSERT INTO afirmacion (expediente_id, sujeto_tipo, sujeto_id, atributo, valor, fuente_id, estado_evidencia, estado_vigencia)
 VALUES (1, 'persona', 1, 'cargo', 'Gerente', 2, 'reportado_tercero', 'vigencia_pendiente');

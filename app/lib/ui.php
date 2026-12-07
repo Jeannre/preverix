@@ -76,6 +76,7 @@ function encabezado(string $titulo, string $activa, string $subtitulo = ''): voi
         'expediente' => ['expediente.php', 'Expediente'],
         'directorio' => ['directorio.php', 'Directorio'],
         'afirmacion' => ['afirmacion.php', 'Registrar afirmación'],
+        'extraer'    => ['extraer.php', 'Extraer afirmaciones'],
     ];
     echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
