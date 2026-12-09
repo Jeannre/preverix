@@ -99,7 +99,7 @@ if ($error) {
             <?php endforeach; ?>
           </details>
         <?php endif; ?>
-        <div class="msg-texto"><?= h($m['texto']) ?></div>
+        <div class="msg-texto"><?= preg_replace('/\*\*(.+?)\*\*/u','<strong>$1</strong>', h($m['texto'])) ?></div>
         <?php if (!empty($m['plan'])): $p = $m['plan']; ?>
           <div class="propuesta<?= $p['ok'] ? '' : ' rechazada' ?>">
             <?php if ($p['ok']): ?>

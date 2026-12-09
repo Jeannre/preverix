@@ -77,7 +77,8 @@ function post_json(string $url, array $cuerpo, array $cabeceras): array
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($cuerpo, JSON_UNESCAPED_UNICODE),
+        // INVALID_UTF8_SUBSTITUTE: un byte mal codificado no deja el cuerpo vacío (antes: HTTP 400 «contents is not specified»).
+        CURLOPT_POSTFIELDS     => json_encode($cuerpo, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
         CURLOPT_HTTPHEADER     => array_merge(['Content-Type: application/json'], $cabeceras),
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 90,
