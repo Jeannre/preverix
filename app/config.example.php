@@ -7,4 +7,7 @@ return [
     'db_name' => 'preverix',
     'db_user' => 'root',        // cambie por su usuario
     'db_pass' => '',            // cambie por su contraseña
+    // Día 5: usuario de SOLO LECTURA para el auditor y el agente (database/usuario_mcp.sql)
+    'db_lectura_user' => 'preverix_mcp',
+    'db_lectura_pass' => '',    // la misma clave que puso en mcp/.env
 ];

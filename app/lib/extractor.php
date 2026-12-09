@@ -87,7 +87,7 @@ function post_json(string $url, array $cuerpo, array $cabeceras): array
     $err = curl_error($ch);
     curl_close($ch);
     if ($resp === false) {
-        throw new ErrorProveedorIA('Sin respuesta del proveedor: ' . $err);
+        throw new ErrorProveedorIA('Sin respuesta del proveedor: ' . $err, false, true);   // tiempo agotado: se trata como saturado (se puede reintentar)
     }
     $json = json_decode($resp, true);
     if ($codigo >= 400) {

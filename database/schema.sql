@@ -1,6 +1,6 @@
 -- =====================================================================
 -- PREVERIX · Base de evidencias · schema.sql
--- Reto PREVERIX · Día 3 (con las enmiendas D4-01 a D4-04 del Día 4) · Jean Ramos Encalada
+-- Reto PREVERIX · Día 3 (con las enmiendas D4-01 a D4-04 del Día 4 y D5-01 a D5-04 del Día 5) · Jean Ramos Encalada
 -- MariaDB 10.4 (XAMPP) y MySQL 8.x. Codificación utf8mb4.
 --
 -- Cada invariante se hace cumplir AQUÍ, en la base; la aplicación lo valida
@@ -306,10 +306,28 @@ CREATE TABLE celda_matriz (
 
 -- ---------------------------------------------------------------------
 -- 9. Acción (plan R01)
+--   D5-01/D5-02: las acciones de un plan aceptado llevan plan_id, las
+--   afirmaciones citadas y el estado de evidencia (confianza_evidencia),
+--   separado de la pertinencia. plan_id NULL = acciones del seed del Día 3.
 -- ---------------------------------------------------------------------
+CREATE TABLE plan_r01 (
+  id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  expediente_id    INT UNSIGNED NOT NULL,
+  estado           ENUM('propuesto','aceptado','descartado') NOT NULL DEFAULT 'propuesto',
+  plan_json        MEDIUMTEXT   NOT NULL,
+  prompt_version   VARCHAR(40)  NOT NULL,
+  proveedor        VARCHAR(20)  NOT NULL,
+  modelo           VARCHAR(80)  NOT NULL,
+  creado_en        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  aceptado_en      DATETIME NULL,
+  CONSTRAINT chk_plan_aceptado CHECK (estado <> 'aceptado' OR aceptado_en IS NOT NULL),
+  CONSTRAINT fk_plan_exp FOREIGN KEY (expediente_id) REFERENCES expediente(id)
+) ENGINE=InnoDB;
+
 CREATE TABLE accion (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   expediente_id   INT UNSIGNED NOT NULL,
+  plan_id         INT UNSIGNED NULL,
   paso_orden      TINYINT UNSIGNED NOT NULL,
   hito            VARCHAR(40)  NOT NULL,
   descripcion     TEXT         NOT NULL,
@@ -319,12 +337,36 @@ CREATE TABLE accion (
   canal           VARCHAR(250) NOT NULL,
   pertinencia     ENUM('alta','media','baja') NOT NULL,
   confianza       ENUM('alta','media','baja') NOT NULL,
+  confianza_evidencia ENUM('confirmado_cliente','declarado_profesional','corroborado_independiente',
+                           'reportado_tercero','sugerido_preverix','pendiente_conflicto','validado_usuario') NULL,
   fuente_ids      VARCHAR(100) NULL,
+  afirmaciones_citadas VARCHAR(250) NULL,
+  es_verificacion TINYINT(1) NOT NULL DEFAULT 0,
+  es_simulado     TINYINT(1) NOT NULL DEFAULT 0,
   estado          ENUM('pendiente','en_gestion','completado','bloqueado','no_requerido') NOT NULL DEFAULT 'pendiente',
   motivo_estado   VARCHAR(250) NULL,
-  UNIQUE KEY uq_accion_paso (expediente_id, paso_orden),
+  UNIQUE KEY uq_accion_paso (expediente_id, plan_id, paso_orden),
+  CONSTRAINT chk_accion_citas CHECK (plan_id IS NULL OR (afirmaciones_citadas IS NOT NULL AND confianza_evidencia IS NOT NULL)),
+  CONSTRAINT chk_accion_verif CHECK (confianza_evidencia IS NULL
+                                     OR confianza_evidencia NOT IN ('sugerido_preverix','pendiente_conflicto')
+                                     OR es_verificacion = 1),
   CONSTRAINT fk_accion_exp   FOREIGN KEY (expediente_id) REFERENCES expediente(id),
+  CONSTRAINT fk_accion_plan  FOREIGN KEY (plan_id)       REFERENCES plan_r01(id),
   CONSTRAINT fk_accion_cargo FOREIGN KEY (cargo_id)      REFERENCES cargo(id)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- D5-03 · Informes del flujo de n8n: el resumen es un DATO (≤ 1000 caracteres)
+-- ---------------------------------------------------------------------
+CREATE TABLE informe_auditoria (
+  id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  expediente_id    INT UNSIGNED NOT NULL,
+  origen           ENUM('n8n','app') NOT NULL DEFAULT 'n8n',
+  total_vacios     SMALLINT UNSIGNED NOT NULL,
+  resumen          VARCHAR(1000) NOT NULL,
+  creado_en        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_informe_largo CHECK (CHAR_LENGTH(resumen) BETWEEN 1 AND 1000),
+  CONSTRAINT fk_informe_exp FOREIGN KEY (expediente_id) REFERENCES expediente(id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -333,7 +375,7 @@ CREATE TABLE accion (
 CREATE TABLE registro_rechazo (
   id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   expediente_id    INT UNSIGNED NULL,
-  origen           ENUM('manual','extractor','agente') NOT NULL,
+  origen           ENUM('manual','extractor','agente','n8n') NOT NULL,   -- D5-04
   codigo_error     VARCHAR(60) NOT NULL,
   datos_rechazados TEXT NOT NULL,
   registrado_en    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

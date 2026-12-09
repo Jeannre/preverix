@@ -3,11 +3,17 @@
 # dependencies = ["mcp>=1.2,<2", "pymysql>=1.1"]
 # ///
 """
-Servidor MCP de SOLO LECTURA de PREVERIX (Documento 4, §5 · ADR-002).
+Servidor MCP de SOLO LECTURA de PREVERIX (Documento 4, §5 · Documento 5, §4.1 · ADR-002).
 
-Expone la base de evidencias a los agentes del Día 5 con dos herramientas:
-  - buscar_cargos(familia, nivel, solo_sin_titular)
-  - ver_afirmaciones(codigo)
+Expone la base de evidencias al agente estratega (ruta B, VS Code) con cuatro herramientas:
+  - buscar_cargos(familia, nivel, solo_sin_titular)      (Día 4)
+  - ver_afirmaciones(codigo)                              (Día 4; ahora con el código AF-n)
+  - ver_vacios(expediente_id)                             (Día 5) resultado del auditor
+  - ver_expediente(expediente_id)                         (Día 5) ficha del caso y acciones R01
+
+ver_vacios NO reimplementa el auditor: lo pide al endpoint de solo lectura
+app/api/auditoria.php (MCP_APP_URL + N8N_TOKEN en mcp/.env), para que las reglas
+de las cinco celdas vivan en un solo lugar (app/lib/auditor.php).
 
 Se conecta con un usuario MySQL propio que solo tiene SELECT (database/usuario_mcp.sql).
 Se niega a arrancar con el usuario root. No existe ninguna herramienta que escriba.
@@ -16,8 +22,11 @@ Arranque (lo hace VS Code con .vscode/mcp.json):  uv run --script mcp/servidor.p
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
+import urllib.error
+import urllib.request
 from datetime import date, datetime
 from pathlib import Path
 
@@ -188,6 +197,7 @@ def ver_afirmaciones(codigo: str) -> dict:
         "codigo": reg["codigo"] or f"CARGO-{reg['id']}",
         "nombre": reg["nombre"],
         "afirmaciones": [{
+            "codigo": f"AF-{a['id']}",
             "atributo": a["atributo"],
             "valor": a["valor"],
             "idioma": a["idioma"],
@@ -209,6 +219,89 @@ def ver_afirmaciones(codigo: str) -> dict:
             "fecha_consulta": a["fecha_consulta"],
             "registrada_en": a["creado_en"],
         } for a in afs],
+        "aviso": AVISO,
+    }
+
+
+@mcp.tool()
+def ver_vacios(expediente_id: int = 1) -> dict:
+    """Resultado del auditor de vacíos (código sin IA): las nueve celdas familia × nivel con su estado
+    y, por cada vacío, su motivo y su tarea correctiva. Nunca declara cobertura total.
+
+    Args:
+        expediente_id: id del expediente (1 = Minera Las Bambas).
+    """
+    base = os.environ.get("MCP_APP_URL", "http://localhost/preverix-jeanramosencalada/app").rstrip("/")
+    req = urllib.request.Request(f"{base}/api/auditoria.php?expediente_id={int(expediente_id)}",
+                                 headers={"X-Preverix-Token": os.environ.get("N8N_TOKEN", "")})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            datos = json.loads(r.read().decode("utf-8"))
+    except (urllib.error.URLError, ValueError) as e:
+        return {"error": f"No se pudo consultar el auditor en {base}/api/auditoria.php: {e}. ¿Está encendido el servidor de la aplicación?"}
+    return {
+        "cobertura_declarada": datos.get("cobertura_declarada"),
+        "leyenda": datos.get("leyenda"),
+        "total_vacios": datos.get("total_vacios"),
+        "celdas": [{k: c.get(k) for k in ("celda", "familia", "nivel", "estado_texto", "prioridad", "cargos_codigos", "afirmaciones")}
+                   for c in datos.get("celdas", [])],
+        "vacios": [{k: v.get(k) for k in ("celda", "estado", "motivo", "tarea_correctiva", "afirmaciones_a_verificar")}
+                   for v in datos.get("vacios", [])],
+        "mensaje_cierre": datos.get("mensaje_cierre"),
+    }
+
+
+@mcp.tool()
+def ver_expediente(expediente_id: int = 1) -> dict:
+    """Ficha del caso: cliente, oferta, ruta, objetivo, datos y canales oficiales de la organización
+    (con su código AF-n) y las acciones R01 con su estado.
+
+    Args:
+        expediente_id: id del expediente (1 = Minera Las Bambas).
+    """
+    e = consultar("""SELECT e.*, o.razon_social, o.dominio_oficial FROM expediente e
+                        JOIN organizacion o ON o.id = e.organizacion_id WHERE e.id = %s""", (int(expediente_id),))
+    if not e:
+        return {"error": f"No existe el expediente {expediente_id}."}
+    e = e[0]
+    org = consultar("""SELECT a.id, a.atributo, a.valor, a.estado_evidencia, a.estado_vigencia,
+                             f.titulo_documento, f.url, f.categoria_fuente, f.es_simulada
+                        FROM afirmacion a JOIN fuente f ON f.id = a.fuente_id
+                       WHERE a.sujeto_tipo = 'organizacion' AND a.sujeto_id = %s AND a.es_historico = 0
+                         AND a.expediente_id = %s ORDER BY a.id""", (e["organizacion_id"], e["id"]))
+    plan = consultar("""SELECT id, aceptado_en FROM plan_r01 WHERE expediente_id = %s AND estado = 'aceptado'
+                         ORDER BY id DESC LIMIT 1""", (e["id"],))
+    if plan:
+        acciones = consultar("SELECT * FROM accion WHERE plan_id = %s ORDER BY paso_orden", (plan[0]["id"],))
+    else:
+        acciones = consultar("SELECT * FROM accion WHERE expediente_id = %s AND plan_id IS NULL ORDER BY paso_orden", (e["id"],))
+    return {
+        "expediente_id": e["id"],
+        "cliente": e["razon_social"],
+        "sitio_oficial": e["dominio_oficial"],
+        "pais": e["pais"],
+        "oferta": e["oferta"],
+        "relacion_actual": e["relacion_actual"],
+        "ruta_actual": e["ruta_actual"],
+        "objetivo": e["objetivo"],
+        "datos_de_la_organizacion": [{
+            "codigo": f"AF-{a['id']}",
+            "atributo": a["atributo"],
+            "valor": a["valor"],
+            "estado_evidencia": a["estado_evidencia"],
+            "vigencia": a["estado_vigencia"],
+            "fuente": a["titulo_documento"] + (f" · {a['url']}" if a["url"] else ""),
+            "fuente_oficial_del_cliente": a["categoria_fuente"] == "oficial_cliente",
+            "simulado": bool(a["es_simulada"]),
+        } for a in org],
+        "acciones_r01": {
+            "origen": f"plan aceptado #{plan[0]['id']}" if plan else "plan base del expediente (Día 3)",
+            "acciones": [{
+                "paso": x["paso_orden"], "hito": x["hito"], "accion": x["descripcion"], "canal": x["canal"],
+                "estado": x["estado"], "pertinencia": x["pertinencia"],
+                "confianza_evidencia": x.get("confianza_evidencia"), "afirmaciones_citadas": x.get("afirmaciones_citadas"),
+            } for x in acciones],
+        },
         "aviso": AVISO,
     }
 

@@ -1,12 +1,12 @@
 # PREVERIX · Jean Ramos Encalada
 
-> «Mejor prever que corregir». Reto PREVERIX · Día 4: motor de IA (extractor, verificador y servidor MCP) · Inteligencia Artificial · UNDC 2026-II
+> «Mejor prever que corregir». Reto PREVERIX · Día 5: agentes y orquestación (auditor de vacíos, mapa, agente estratega R01 y flujo n8n) · Inteligencia Artificial · UNDC 2026-II
 
 ## Autor
 
 | Participante | Responsable de |
 |---|---|
-| Jean Ramos Encalada | Todo: especificación (Día 2); base y aplicación núcleo (Día 3); extractor, verificador, pantalla «Extraer afirmaciones» y servidor MCP (Día 4) |
+| Jean Ramos Encalada | Todo: especificación (Día 2); base y aplicación núcleo (Día 3); extractor, verificador, pantalla «Extraer afirmaciones» y servidor MCP (Día 4); auditor, mapa, agente estratega R01 (ruta A), reporte y flujo n8n (Día 5) |
 
 ## El PMV en cinco líneas
 
@@ -52,6 +52,19 @@ Requisitos: XAMPP con Apache y MySQL/MariaDB (PHP 8).
 8. Abra **Extraer afirmaciones** (`app/extraer.php`): registre la fuente (o use *Texto A / B / C*) y pulse *Extraer afirmaciones*.
 9. **Servidor MCP de solo lectura:** siga [`mcp/README.md`](mcp/README.md) (usuario `preverix_mcp` con solo `SELECT`, `mcp/.env` y `.vscode/mcp.json`).
 
+### Día 5 · agentes y orquestación (ruta A)
+
+10. **Base existente del Día 4:** aplique las enmiendas D5 sin perder datos:
+    ```powershell
+    cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot < database\migracion_dia5.sql"
+    ```
+11. **Usuario de solo lectura para el auditor y el agente:** en `app/config.php` agregue `db_lectura_user` = `preverix_mcp` y `db_lectura_pass` (la misma clave de `mcp/.env`; ver `app/config.example.php`).
+12. En `.env` agregue `PROMPT_ESTRATEGA=estratega_v3` y `N8N_TOKEN=` (un texto largo al azar). En `mcp/.env`, `MCP_APP_URL` y el mismo `N8N_TOKEN`.
+13. Servidor de la aplicación para el agente y n8n: `C:\xampp\php\php.exe -S 127.0.0.1:8077 -t app` → **http://127.0.0.1:8077/**
+14. Flujo de n8n: siga [`n8n/README.md`](n8n/README.md).
+
+Prueba sin modelo de la validación del plan, del auditor y del usuario de solo lectura: `C:\xampp\php\php.exe tests\plan_prueba.php`.
+
 Prueba del verificador sin llamar al modelo (crea una base aparte `preverix_prueba`): `.\tests\verificador_prueba.ps1 -Puerto 3306`.
 
 Prueba de invariantes (opcional): `cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot --force preverix < tests\invariantes.sql"`. Todas las sentencias deben fallar y el conteo de afirmaciones debe seguir en 26.
@@ -65,6 +78,10 @@ Prueba de invariantes (opcional): `cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot -
 | P3 · Detalle con evidencia | `app/detalle.php` | Afirmaciones por atributo, con fuente, fechas, título original y traducción, e historial de versiones. |
 | P4 · Registrar o corregir afirmación | `app/afirmacion.php` | No guarda sin fuente; una corrección crea una versión nueva. |
 | P5 · Extraer afirmaciones (Día 4) | `app/extraer.php` | Registra la fuente, llama al extractor (Gemini) y aplica las ocho reglas VR del verificador; muestra lo aceptado con su estado y lo descartado con su motivo. |
+| P09 · Auditoría de vacíos (Día 5) | `app/auditoria.php` | Ejecuta el auditor (código sin IA): vacíos con motivo y tarea correctiva, simulación de cobertura total (A2) e informes guardados por n8n. |
+| P06 · Mapa familia × nivel (Día 5) | `app/mapa.php` | Matriz 3 × 3 coloreada por el estado del auditor; clic en una celda → cargos con su evidencia. |
+| P10 · Agente estratega R01 (Día 5) | `app/agente.php` | Chat con Gemini y cuatro herramientas de solo lectura; el plan se valida en código y se guarda solo al pulsar «Aceptar plan». |
+| P10 · Reporte R01 (Día 5) | `app/reporte.php` | Ficha, mapa, vacíos, plan aceptado con citas y advertencia; Imprimir → Guardar como PDF ([docs/reporte-r01.pdf](docs/reporte-r01.pdf)). |
 
 ### Motor de IA (Día 4): la IA propone y el código decide
 
@@ -73,7 +90,19 @@ Prueba de invariantes (opcional): `cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot -
 | Prompt del extractor (versionado; en uso `extractor_v3`) | [`prompts/extractor_v1.md`](prompts/extractor_v1.md) · [`v2`](prompts/extractor_v2.md) · [`v3`](prompts/extractor_v3.md) |
 | Llamada a la API (salida estructurada, un reintento, contingencia Groq) | [`app/lib/extractor.php`](app/lib/extractor.php) |
 | Verificador: VR-1 … VR-8, una función por regla, sin IA | [`app/lib/verificador.php`](app/lib/verificador.php) |
-| Servidor MCP de solo lectura (`buscar_cargos`, `ver_afirmaciones`) | [`mcp/servidor.py`](mcp/servidor.py) |
+| Servidor MCP de solo lectura (`buscar_cargos`, `ver_afirmaciones`, `ver_vacios`, `ver_expediente`) | [`mcp/servidor.py`](mcp/servidor.py) |
+
+### Agentes y orquestación (Día 5): el agente propone, la persona confirma, el código escribe
+
+| Pieza | Archivo |
+|---|---|
+| Auditor de vacíos (cinco estados, sin IA) | [`app/lib/auditor.php`](app/lib/auditor.php) |
+| Prompt del agente (versionado; en uso `estratega_v3`) | [`prompts/estratega_v1.md`](prompts/estratega_v1.md) · [`v2`](prompts/estratega_v2.md) · [`v3`](prompts/estratega_v3.md) |
+| Agente (llamada a funciones de Gemini, contingencia Groq) | [`app/lib/agente.php`](app/lib/agente.php) |
+| Cuatro herramientas de solo lectura | [`app/lib/herramientas_agente.php`](app/lib/herramientas_agente.php) |
+| Validación del plan R01 en código (PL-1 … PL-10) y guardado al aceptar | [`app/lib/plan.php`](app/lib/plan.php) |
+| Endpoints para n8n | [`app/api/auditoria.php`](app/api/auditoria.php) · [`app/api/informe.php`](app/api/informe.php) |
+| Flujo de n8n exportado (sin credenciales) | [`n8n/flujo_auditoria.json`](n8n/flujo_auditoria.json) |
 
 ## Documentos
 
@@ -93,6 +122,9 @@ Prueba de invariantes (opcional): `cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot -
 | Bitácora del Día 3 | [docs/bitacora-dia3.md](docs/bitacora-dia3.md) |
 | Bitácora del Día 4 | [docs/bitacora-dia4.md](docs/bitacora-dia4.md) |
 | Pruebas del Día 4 (E1–E5) | [docs/pruebas-dia4.md](docs/pruebas-dia4.md) |
+| Bitácora del Día 5 | [docs/bitacora-dia5.md](docs/bitacora-dia5.md) |
+| Pruebas del Día 5 (A1–A5) | [docs/pruebas-dia5.md](docs/pruebas-dia5.md) |
+| Reporte R01 de ejemplo (PDF) | [docs/reporte-r01.pdf](docs/reporte-r01.pdf) |
 | Esquema y datos semilla | [database/schema.sql](database/schema.sql) · [database/seed.sql](database/seed.sql) |
 
 ## Seguridad y datos

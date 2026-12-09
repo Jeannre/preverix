@@ -96,7 +96,7 @@ function vr1_esquema($datos): array
             if (!in_array($a['sujeto_tipo'], VR_SUJETOS, true)) $err[] = "Afirmación $n: sujeto_tipo inválido.";
             if (!in_array($a['atributo'], VR_ATRIBUTOS, true))  $err[] = "Afirmación $n: atributo inválido.";
             foreach (['sujeto', 'valor', 'texto_literal'] as $campo) {
-                if (!is_string($a[$campo]) || trim($a[$campo]) === '') $err[] = "Afirmación $n: «$campo» debe ser un texto no vacío.";
+                if (!is_string($a[$campo]) || trim($a[$campo]) === '') $err[] = "Afirmación $n: «{$campo}» debe ser un texto no vacío.";
             }
             if (!in_array($a['idioma'], ['es', 'en'], true)) $err[] = "Afirmación $n: idioma debe ser «es» o «en».";
             if (!($a['traduccion_es'] === null || is_string($a['traduccion_es']))) $err[] = "Afirmación $n: traduccion_es debe ser texto o null.";
