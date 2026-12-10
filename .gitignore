@@ -29,3 +29,8 @@ tmp/
 
 # Configuración local con credenciales de la base (Día 3)
 app/config.php
+
+# Día 6 · PHPUnit: el .phar se descarga aparte; la caché no se sube
+*.phar
+.phpunit.result.cache
+.phpunit.cache/

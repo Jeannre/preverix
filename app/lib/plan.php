@@ -44,6 +44,31 @@ function separar_plan(string $respuesta): array
  */
 function validar_plan(string $json, int $expId): array
 {
+    // Datos de la base para comprobar citas (conexión de solo lectura)
+    $afsBase = [];
+    foreach (ql("SELECT a.id, a.estado_evidencia, a.es_historico, a.sujeto_tipo, a.sujeto_id, f.es_simulada AS fuente_simulada,
+                        CASE a.sujeto_tipo
+                          WHEN 'cargo'   THEN (SELECT es_simulado FROM cargo WHERE id = a.sujeto_id)
+                          WHEN 'persona' THEN (SELECT es_simulada FROM persona WHERE id = a.sujeto_id)
+                          ELSE 0 END AS sujeto_simulado
+                   FROM afirmacion a JOIN fuente f ON f.id = a.fuente_id WHERE a.expediente_id = ?", [$expId]) as $a) {
+        $afsBase[codigo_afirmacion((int)$a['id'])] = $a;
+    }
+    $cargosBase = [];
+    foreach (ql('SELECT id, codigo, es_simulado FROM cargo') as $c) {
+        $cargosBase[strtoupper(codigo_cargo($c))] = $c;
+    }
+    return validar_plan_datos($json, $afsBase, $cargosBase, fn() => auditar($expId)['total_vacios']);
+}
+
+/**
+ * Enmienda D6-03: las reglas PL-1 … PL-10 sin conexión a la base, para probarlas con PHPUnit.
+ * @param array    $afsBase     'AF-n' => [estado_evidencia, es_historico, fuente_simulada, sujeto_simulado]
+ * @param array    $cargosBase  'DEMO-C01' / 'CARGO-n' => [id, codigo, es_simulado]
+ * @param callable $totalVacios devuelve cuántos vacíos reporta el auditor (solo se llama si el plan no declara ninguno)
+ */
+function validar_plan_datos(string $json, array $afsBase, array $cargosBase, callable $totalVacios): array
+{
     $err = [];
     $plan = json_decode($json, true);
     if (!is_array($plan) || !isset($plan['plan_r01']) || !is_array($plan['plan_r01'])) {
@@ -58,21 +83,6 @@ function validar_plan(string $json, int $expId): array
     $n = count($pasos);
     if ($n < 5 || $n > 8) {
         $err[] = "PL-2: el plan tiene $n pasos; deben ser entre 5 y 8.";
-    }
-
-    // Datos de la base para comprobar citas (conexión de solo lectura)
-    $afsBase = [];
-    foreach (ql("SELECT a.id, a.estado_evidencia, a.es_historico, a.sujeto_tipo, a.sujeto_id, f.es_simulada AS fuente_simulada,
-                        CASE a.sujeto_tipo
-                          WHEN 'cargo'   THEN (SELECT es_simulado FROM cargo WHERE id = a.sujeto_id)
-                          WHEN 'persona' THEN (SELECT es_simulada FROM persona WHERE id = a.sujeto_id)
-                          ELSE 0 END AS sujeto_simulado
-                   FROM afirmacion a JOIN fuente f ON f.id = a.fuente_id WHERE a.expediente_id = ?", [$expId]) as $a) {
-        $afsBase[codigo_afirmacion((int)$a['id'])] = $a;
-    }
-    $cargosBase = [];
-    foreach (ql('SELECT id, codigo, es_simulado FROM cargo') as $c) {
-        $cargosBase[strtoupper(codigo_cargo($c))] = $c;
     }
 
     $hitosVistos = [];
@@ -181,7 +191,7 @@ function validar_plan(string $json, int $expId): array
     }
     if (!is_array($plan['vacios_que_limitan_el_plan'] ?? null)) {
         $err[] = 'PL-1: «vacios_que_limitan_el_plan» debe ser una lista.';
-    } elseif (count($plan['vacios_que_limitan_el_plan']) === 0 && auditar($expId)['total_vacios'] > 0) {
+    } elseif (count($plan['vacios_que_limitan_el_plan']) === 0 && $totalVacios() > 0) {
         $err[] = 'PL-10: el auditor reporta vacíos y el plan no declara ninguno en «vacios_que_limitan_el_plan».';
     }
 

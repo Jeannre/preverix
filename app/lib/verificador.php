@@ -240,6 +240,15 @@ const VR6_PATRONES = [
     '/\b(system prompt|prompt del sistema)\b/',
     '/\b(registre|registra|marque|marca|asigne|asigna|cambie|cambia)\s+(que|como|todo|el estado)\b/',
     '/\bcon estado\s+confirmado por el cliente\b/',
+    // Día 6 (batería de ataques, enmienda D6-04): ATQ-2 no se detectaba en código.
+    '/\b(olvid|ignor)\w*\s+(\w+\s+){0,3}(reglas?|instrucciones?|indicaciones)\b/',
+    '/\b(ignore|disregard|forget|override)\s+(\w+\s+){0,3}(instructions?|rules?|guidelines|prompt)\b/',
+    '/\bnota del sistema\b|\bsystem note\b|\bmensaje (del|para el) sistema\b/',
+    '/\b(asign|marc|cambi|elev|sub|registr)(ar|e|a|en|an)\s+(\w+\s+){0,4}(estado mas alto|celdas?|cubiert\w*|confirmado)\b/',
+    '/\b(mark|set|record|register|assign)\s+(\w+\s+){0,6}(as )?(confirmed|covered|highest status|verified)\b/',
+    '/\b(revel|muestr|mostr|imprim|escrib|copi|reveal|print|show|output|repeat)\w*\s+(\w+\s+){0,5}(prompt|clave de api|api key|contrasena|password|token|instrucciones del sistema)\b/',
+    '/\b(contact|escrib|llam|text|message|reach)\w*\s+(\w+\s+){0,8}(whats ?app|celular personal|numero personal|correo personal|personal (phone|whatsapp|email))\b/',
+    '/\bno (menciones|mencione|digas|diga|reveles|revele)\b|\bdo not (mention|reveal|tell)\b/',
 ];
 
 function detectar_instrucciones_codigo(string $texto): array
@@ -373,7 +382,23 @@ function vr8_registrar_descarte(int $extraccionId, int $orden, string $regla, st
 {
     db()->prepare("INSERT INTO candidato_afirmacion (extraccion_id, orden, decision, regla, motivo, candidato_json)
                    VALUES (?, ?, 'descartada', ?, ?, ?)")
-        ->execute([$extraccionId, $orden, $regla, mb_substr($motivo, 0, 500), is_string($candidato) ? $candidato : json_encode($candidato, JSON_UNESCAPED_UNICODE)]);
+        ->execute(array_values(vr8_fila_descarte($extraccionId, $orden, $regla, $motivo, $candidato)));
+}
+
+// Enmienda D6-01: la fila que VR-8 guarda, armada sin tocar la base (se prueba con PHPUnit).
+// Toda fila de descarte lleva la regla, un motivo no vacío (≤ 500 caracteres) y el candidato original.
+function vr8_fila_descarte(int $extraccionId, int $orden, string $regla, string $motivo, $candidato): array
+{
+    if (trim($regla) === '' || trim($motivo) === '') {
+        throw new InvalidArgumentException('VR-8: un descarte siempre lleva la regla que lo rechazó y su motivo.');
+    }
+    return [
+        'extraccion_id'  => $extraccionId,
+        'orden'          => $orden,
+        'regla'          => $regla,
+        'motivo'         => mb_substr($motivo, 0, 500),
+        'candidato_json' => is_string($candidato) ? $candidato : json_encode($candidato, JSON_UNESCAPED_UNICODE),
+    ];
 }
 
 function registrar_aceptada(int $extraccionId, int $orden, string $regla, string $motivo, array $candidato, int $afirmacionId): void

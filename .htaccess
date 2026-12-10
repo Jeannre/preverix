@@ -1,0 +1,14 @@
+# PREVERIX · Día 6 · protección al publicar el repositorio en Apache (XAMPP o hosting).
+# El archivo .env (clave de API) vive en la raíz: nunca debe poder descargarse por URL.
+Options -Indexes
+
+# Archivos ocultos (.env, .git, .gitignore…) y archivos que no son de la aplicación web
+<FilesMatch "(^\.|\.(sql|ps1|py|phar|xml|lock|log)$)">
+    Require all denied
+</FilesMatch>
+
+# Carpetas que no se sirven: código del servidor MCP, flujo n8n, pruebas y SQL
+RedirectMatch 403 ^/?(.*/)?(\.git|mcp|n8n|tests|database|prompts|\.kiro|\.vscode)(/|$)
+
+# La raíz lleva a la aplicación
+DirectoryIndex index.php

@@ -1,12 +1,14 @@
 # PREVERIX · Jean Ramos Encalada
 
-> «Mejor prever que corregir». Reto PREVERIX · Día 5: agentes y orquestación (auditor de vacíos, mapa, agente estratega R01 y flujo n8n) · Inteligencia Artificial · UNDC 2026-II
+> «Mejor prever que corregir». Reto PREVERIX · **v1.0** · Día 6: calidad, seguridad y demostración (pruebas PHPUnit, batería de ataques, revisión de seguridad, gobernanza, despliegue y acta de aceptación) · Inteligencia Artificial · UNDC 2026-II
+>
+> **Acta de aceptación:** [docs/acta-aceptacion.md](docs/acta-aceptacion.md) · **Dirección pública:** ⏳ (ver [docs/despliegue.md](docs/despliegue.md))
 
 ## Autor
 
 | Participante | Responsable de |
 |---|---|
-| Jean Ramos Encalada | Todo: especificación (Día 2); base y aplicación núcleo (Día 3); extractor, verificador, pantalla «Extraer afirmaciones» y servidor MCP (Día 4); auditor, mapa, agente estratega R01 (ruta A), reporte y flujo n8n (Día 5) |
+| Jean Ramos Encalada | Todo: especificación (Día 2); base y aplicación núcleo (Día 3); extractor, verificador, pantalla «Extraer afirmaciones» y servidor MCP (Día 4); auditor, mapa, agente estratega R01 (ruta A), reporte y flujo n8n (Día 5); pruebas, seguridad, gobernanza, despliegue y acta (Día 6) |
 
 ## El PMV en cinco líneas
 
@@ -69,6 +71,19 @@ Prueba del verificador sin llamar al modelo (crea una base aparte `preverix_prue
 
 Prueba de invariantes (opcional): `cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot --force preverix < tests\invariantes.sql"`. Todas las sentencias deben fallar y el conteo de afirmaciones debe seguir en 26.
 
+### Día 6 · calidad, seguridad y despliegue
+
+15. **Usuario de la aplicación sin root:** cambie la clave en `database/usuario_app.sql`, ejecútelo y ponga `preverix_app` en `app/config.php`:
+    ```powershell
+    cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot < database\usuario_app.sql"
+    ```
+16. **Pruebas automatizadas (F1):** descargue `phpunit.phar` de https://phar.phpunit.de/ (PHPUnit 11 con PHP ≥ 8.2, o 9.6 con el PHP 8.0 de XAMPP), déjelo en la raíz del repositorio (no se sube) y ejecute:
+    ```powershell
+    .\tests\ejecutar_pruebas.ps1 -Php C:\php83\php.exe
+    ```
+    Prueban el código que decide (verificador VR-1 … VR-8, auditor, validación del plan R01 y detector de instrucciones sobre `tests/ataques/`), sin base de datos ni IA.
+17. **Despliegue:** `.\database\generar_despliegue.ps1` crea `database/despliegue.sql` para el phpMyAdmin del hosting; pasos en [docs/despliegue.md](docs/despliegue.md).
+
 ### Pantallas
 
 | Pantalla | Archivo | Qué hace |
@@ -124,6 +139,12 @@ Prueba de invariantes (opcional): `cmd /c "C:\xampp\mysql\bin\mysql.exe -uroot -
 | Pruebas del Día 4 (E1–E5) | [docs/pruebas-dia4.md](docs/pruebas-dia4.md) |
 | Bitácora del Día 5 | [docs/bitacora-dia5.md](docs/bitacora-dia5.md) |
 | Pruebas del Día 5 (A1–A5) | [docs/pruebas-dia5.md](docs/pruebas-dia5.md) |
+| Pruebas automatizadas (Día 6) | [tests/VerificadorTest.php](tests/VerificadorTest.php) · [tests/AuditorTest.php](tests/AuditorTest.php) · [tests/PlanR01Test.php](tests/PlanR01Test.php) · [tests/ataques/](tests/ataques/) |
+| Revisión de seguridad (S1–S6) y batería de ataques | [docs/seguridad.md](docs/seguridad.md) |
+| Ficha de gobernanza | [docs/gobernanza.md](docs/gobernanza.md) |
+| Despliegue | [docs/despliegue.md](docs/despliegue.md) |
+| **Acta de aceptación** | [docs/acta-aceptacion.md](docs/acta-aceptacion.md) |
+| Bitácora del Día 6 | [docs/bitacora-dia6.md](docs/bitacora-dia6.md) |
 | Reporte R01 de ejemplo (PDF) | [docs/reporte-r01.pdf](docs/reporte-r01.pdf) |
 | Esquema y datos semilla | [database/schema.sql](database/schema.sql) · [database/seed.sql](database/seed.sql) |
 

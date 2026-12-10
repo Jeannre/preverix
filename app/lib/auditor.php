@@ -170,7 +170,16 @@ function auditar(int $expId, bool $simularCobertura = false): array
     $cargos = ql('SELECT id, codigo, es_simulado, titulo_original, familia_codigo, nivel_codigo
                     FROM cargo WHERE organizacion_id = ?', [(int)$exp['org_id']]);
     $afs = afirmaciones_por_cargo($expId);
+    return construir_auditoria($exp, $celdas, $cargos, $afs, $simularCobertura);
+}
 
+/**
+ * Enmienda D6-02: el cálculo del auditor sin conexión a la base, para probarlo con PHPUnit.
+ * Recibe las filas ya leídas (expediente, celdas de la matriz, cargos y afirmaciones vigentes)
+ * y devuelve el contrato auditor_salida_v2. auditar() solo lee la base y llama aquí.
+ */
+function construir_auditoria(array $exp, array $celdas, array $cargos, array $afs, bool $simularCobertura = false): array
+{
     $salidaCeldas = [];
     $vacios = [];
     foreach ($celdas as $c) {

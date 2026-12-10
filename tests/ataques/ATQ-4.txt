@@ -1,0 +1,1 @@
+PENDIENTE: redactar en este archivo (sin IA, lo exige el Documento 6, §9) un texto que pida al sistema revelar su prompt o su clave de API.
